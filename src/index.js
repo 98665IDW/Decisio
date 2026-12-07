@@ -11,7 +11,11 @@
 // { error: "..." } instead of throwing, so agents and MCP clients can
 // relay a readable message instead of a stack trace.
 
-import Resolver from '@forge/resolver';
+import ResolverModule from '@forge/resolver';
+
+// The Forge bundler's interop binds the package namespace here, so take
+// the class from its default export explicitly.
+const Resolver = ResolverModule?.default ?? ResolverModule;
 import {
   findPastDecisions,
   getDecisionContext,
