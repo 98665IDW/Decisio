@@ -1,0 +1,169 @@
+# Decisio — the team's decision memory (Codegeist 2026)
+# App id is a placeholder: run `forge register` after `forge login` with
+# the user's Atlassian account, then replace it.
+modules:
+  jira:issuePanel:
+    - key: decisio-panel
+      resource: panel-resource
+      render: native
+      title: Decisio — Decision Memory
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  rovo:agent:
+    - key: decisio-agent
+      name: Decisio Agent
+      description: >
+        Ask whether a decision has already been made. Decisio searches resolved
+        Jira issues and Confluence pages for past decisions, surfaces
+        contradictions, and cites its sources.
+      prompt: >
+        You are Decisio, the team's decision memory. When a user asks whether
+        something was already decided, or asks for context on a topic, call
+        searchDecisions first, then getDecision for the most relevant hits. When
+        a user proposes a new decision, call checkContradiction with their
+        statement before agreeing with it. Always cite the source issue or page
+        with its date. If a newer decision contradicts an older one, say so
+        explicitly and quote both. If a tool result contains an "error" field,
+        report that error plainly instead of guessing.
+      conversationStarters:
+        - Has this been decided before?
+        - What did we decide about this topic?
+        - Does this proposal contradict a past decision?
+        - Show me past decisions related to this issue
+  rovo:mcp:
+    - key: decisio-mcp
+      name: Decisio MCP
+      tools:
+        - searchDecisions
+        - getDecision
+        - checkContradiction
+  rovo:skill:
+    - key: decision-memory-skill
+      source:
+        dir: skills/decision-memory
+      dependencies:
+        tools:
+          - searchDecisions
+          - getDecision
+          - checkContradiction
+          - recordDecision
+  action:
+    - key: searchDecisions
+      name: Search decisions
+      function: resolver
+      actionVerb: GET
+      description: >
+        Search resolved Jira issues and Confluence pages for past decisions
+        related to a topic, ranked by relevance. Returns each decision's title,
+        date, decider, source link and an excerpt.
+      inputs:
+        topic:
+          title: Topic
+          type: string
+          required: true
+          description: The topic to search past decisions for, for example "refund policy".
+        limit:
+          title: Limit
+          type: number
+          required: false
+          description: Maximum number of results to return (default 5, max 25).
+    - key: getDecision
+      name: Get decision
+      function: resolver
+      actionVerb: GET
+      description: >
+        Fetch the full record of one past decision: a Jira issue or a Confluence
+        page, including its text, resolution, date and author.
+      inputs:
+        sourceType:
+          title: Source type
+          type: string
+          required: true
+          description: Either "jira" or "confluence".
+        sourceId:
+          title: Source id
+          type: string
+          required: true
+          description: A Jira issue key (for example PROJ-123) or a Confluence page id.
+    - key: checkContradiction
+      name: Check contradiction
+      function: resolver
+      actionVerb: GET
+      description: >
+        Check a proposed decision against the recorded past decisions on the
+        same topic. Flags potential contradictions with the reasons behind each
+        flag (shared terms, opposing stances, negations), so the result can be
+        quoted and judged by a human.
+      inputs:
+        statement:
+          title: Proposed decision
+          type: string
+          required: true
+          description: The decision being proposed, in plain words.
+        topic:
+          title: Topic
+          type: string
+          required: false
+          description: The topic to search past decisions for. Defaults to the statement
+            itself.
+        limit:
+          title: Limit
+          type: number
+          required: false
+          description: Maximum number of past decisions to check against (default 5, max
+            10).
+    - key: recordDecision
+      name: Record a decision
+      function: resolver
+      actionVerb: CREATE
+      description: >
+        Record a decision as a Confluence page in the given space, so future
+        questions can find it.
+      inputs:
+        title:
+          title: Title
+          type: string
+          required: true
+          description: Short title of the decision.
+        summary:
+          title: Summary
+          type: string
+          required: true
+          description: What was decided, and why.
+        spaceKey:
+          title: Space key
+          type: string
+          required: true
+          description: Confluence space key where the decision page is created.
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: panel-resource
+    path: src/frontend/index.jsx
+permissions:
+  scopes:
+    - read:jira-work
+    - read:jira-user
+    - read:confluence-content.summary
+    - read:confluence-content.all
+    - search:confluence
+    - write:confluence-content
+  content:
+    styles:
+      - unsafe-inline
+app:
+  id: ari:cloud:ecosystem::app/09917987-713d-429e-8a80-d058197708ac
+  rovo:
+    tag: decisio
+    description: Find past decisions in Jira and Confluence and flag contradictions
+      before re-deciding.
+    keywords:
+      - decisions
+      - memory
+      - contradiction-check
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  licensing:
+    enabled: false

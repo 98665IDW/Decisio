@@ -1,0 +1,25 @@
+{
+  "name": "decisio",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check": "node scripts/check-syntax.mjs && node scripts/validate-manifest.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@forge/api": "^8.5.1",
+    "@forge/bridge": "^7.5.0",
+    "@forge/react": "^12.6.1",
+    "@forge/resolver": "^2.0.2",
+    "@forge/ui": "^1.11.4"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@babel/parser": "^8.1.5",
+    "@babel/preset-react": "^8.1.5"
+  }
+}
