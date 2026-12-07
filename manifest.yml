@@ -5,6 +5,8 @@ modules:
   jira:issuePanel:
     - key: decisio-panel
       resource: panel-resource
+      resolver:
+        function: resolver
       render: native
       title: Decisio — Decision Memory
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
