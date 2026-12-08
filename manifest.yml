@@ -150,6 +150,9 @@ permissions:
     - read:confluence-content.all
     - search:confluence
     - write:confluence-content
+    - read:page:confluence
+    - read:space:confluence
+    - write:page:confluence
   content:
     styles:
       - unsafe-inline
