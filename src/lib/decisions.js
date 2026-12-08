@@ -196,19 +196,27 @@ export async function getDecisionContext({ sourceType, sourceId } = {}) {
   }
 
   if (sourceType === 'confluence') {
+    // Atlassian removed the v1 content endpoint (410 Gone); use API v2.
     const res = await api.asUser().requestConfluence(
-      route`/wiki/rest/api/content/${sourceId}?expand=${'body.storage,version,space'}`,
+      route`/wiki/api/v2/pages/${sourceId}?body-format=${'storage'}`,
     );
     await ensureOk(res, `Fetching Confluence page ${sourceId}`);
     const page = await res.json();
-    const base = mapConfluencePage(page);
     const bodyText = stripHtml(page.body?.storage?.value || '');
-    return {
-      ...base,
+    const result = {
+      sourceType: 'confluence',
+      sourceId: String(page.id ?? sourceId),
+      title: page.title || `Page ${sourceId}`,
       decisionText: [page.title, bodyText].filter(Boolean).join('. '),
       excerpt: excerpt(bodyText || page.title, keywords(page.title)),
       body: bodyText.slice(0, 4000),
     };
+    if (page.version?.createdAt) result.updated = page.version.createdAt;
+    const webui = page._links?.webui;
+    if (webui && (webui.startsWith('http') || page._links?.base)) {
+      result.url = webui.startsWith('http') ? webui : `${page._links.base}${webui}`;
+    }
+    return result;
   }
 
   throw new Error(`Unknown sourceType "${sourceType}" — expected "jira" or "confluence".`);
@@ -222,7 +230,10 @@ async function enrich(decision) {
       sourceId: decision.sourceId,
     });
     return { ...decision, ...full, relevance: decision.relevance };
-  } catch {
+  } catch (err) {
+    console.error(
+      `Decisio: enrich failed for ${decision.sourceType} ${decision.sourceId}: ${err?.message || err}`,
+    );
     return decision;
   }
 }
@@ -280,29 +291,40 @@ export async function recordDecision({ title, summary, spaceKey } = {}) {
   if (!cleanTitle || !cleanSummary || !cleanSpace) {
     throw new Error('title, summary and spaceKey are all required to record a decision.');
   }
-  const res = await api.asUser().requestConfluence(route`/wiki/rest/api/content`, {
+  // API v2 creates pages by numeric space id, so resolve the key first.
+  const spaceRes = await api.asUser().requestConfluence(
+    route`/wiki/api/v2/spaces?keys=${cleanSpace}`,
+  );
+  await ensureOk(spaceRes, `Looking up Confluence space ${cleanSpace}`);
+  const spaceData = await spaceRes.json();
+  const spaceId = spaceData.results?.[0]?.id;
+  if (!spaceId) {
+    throw new Error(`Confluence space "${cleanSpace}" was not found.`);
+  }
+  const res = await api.asUser().requestConfluence(route`/wiki/api/v2/pages`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      type: 'page',
+      spaceId: String(spaceId),
+      status: 'current',
       title: `[Decision] ${cleanTitle}`,
-      space: { key: cleanSpace },
       body: {
-        storage: {
-          value: `<p><strong>Decision:</strong> ${escapeHtml(cleanSummary)}</p>`
-            + '<p><em>Recorded by Decisio.</em></p>',
-          representation: 'storage',
-        },
+        representation: 'storage',
+        value: `<p><strong>Decision:</strong> ${escapeHtml(cleanSummary)}</p>`
+          + '<p><em>Recorded by Decisio.</em></p>',
       },
     }),
   });
   await ensureOk(res, 'Recording the decision in Confluence');
   const page = await res.json();
+  const webui = page._links?.webui;
   return {
     sourceType: 'confluence',
-    sourceId: page.id,
+    sourceId: String(page.id),
     title: page.title,
-    url: confluencePageUrl(page),
+    url: webui && (webui.startsWith('http') || page._links?.base)
+      ? (webui.startsWith('http') ? webui : `${page._links.base}${webui}`)
+      : null,
     space: cleanSpace,
   };
 }
