@@ -40,7 +40,7 @@ const DIMENSIONS = [
     name: 'adoption',
     aLabel: 'in favour',
     bLabel: 'against',
-    a: /\b(adopt|adopting|implement|implementing|introduce|introducing|roll(?:ing)? out|switch(?:ing)? to|migrat(?:e|ing|ion) to|move to|moving to|standardi[sz](?:e|ing) on|go with|going with|choose|chose|chosen|select(?:ed|ing)?|pick(?:ed)?|approve|approving|approved)\b/,
+    a: /\b(adopt|adopting|implement|implementing|introduce|introducing|roll(?:ing)? out|switch(?:ing)?(?:\s+\w+){0,3}?\s+to|migrat(?:e|ing|ion)(?:\s+\w+){0,3}?\s+to|move to|moving to|standardi[sz](?:e|ing) on|go with|going with|choose|chose|chosen|select(?:ed|ing)?|pick(?:ed)?|approve|approving|approved)\b/,
     b: /\b(reject|rejecting|rejected|avoid|avoiding|drop|dropping|dropped|abandon|abandoning|deprecat\w+|phase out|phasing out|discontinu\w+|not use|never use|ruled out|rule out|against)\b/,
   },
   {
